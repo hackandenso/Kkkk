@@ -1,0 +1,326 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TouchInputService = game:GetService("UserInputService")
+
+local AUTHORIZED_USERS = {9945369764} -- Seu ID
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+local selectedTarget = nil
+local isControlling = false
+local screenGui = nil
+local joystickFrame = nil
+local joystickActive = false
+local joystickX = 0
+local joystickY = 0
+
+-- Criar Interface Principal
+local function createUI()
+    if screenGui then screenGui:Destroy() end
+    
+    screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "TrollGui"
+    screenGui.ResetOnSpawn = false
+    screenGui.Parent = playerGui
+    
+    -- Background principal
+    local bgFrame = Instance.new("Frame")
+    bgFrame.Name = "Background"
+    bgFrame.Size = UDim2.new(0. 35, 0, 0.65, 0)
+    bgFrame.Position = UDim2.new(0.02, 0, 0.05, 0)
+    bgFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+    bgFrame.BorderSizePixel = 0
+    bgFrame.Parent = screenGui
+    
+    -- Corner arredondado
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim. new(0, 15)
+    corner.Parent = bgFrame
+    
+    -- Shadow/Borda
+    local shadow = Instance.new("UIStroke")
+    shadow.Color = Color3.fromRGB(0, 150, 255)
+    shadow.Thickness = 2
+    shadow.Parent = bgFrame
+    
+    -- Título
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title. Size = UDim2.new(1, 0, 0. 1, 0)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+    title.TextColor3 = Color3.new(1, 1, 1)
+    title.TextSize = 16
+    title.Font = Enum.Font.GothamBold
+    title.Text = "🎮 TROLL"
+    title.BorderSizePixel = 0
+    title.Parent = bgFrame
+    
+    local titleCorner = Instance.new("UICorner")
+    titleCorner.CornerRadius = UDim.new(0, 15)
+    titleCorner.Parent = title
+    
+    -- Status
+    local statusLabel = Instance. new("TextLabel")
+    statusLabel.Name = "Status"
+    statusLabel.Size = UDim2.new(1, -10, 0.06, 0)
+    statusLabel.Position = UDim2.new(0, 5, 0.12, 0)
+    statusLabel.BackgroundTransparency = 1
+    statusLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+    statusLabel.TextSize = 11
+    statusLabel.Font = Enum.Font.Gotham
+    statusLabel.Text = "✓ Online"
+    statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+    statusLabel.Parent = bgFrame
+    
+    -- Label da lista
+    local listLabel = Instance. new("TextLabel")
+    listLabel.Name = "ListLabel"
+    listLabel.Size = UDim2.new(1, -10, 0.06, 0)
+    listLabel.Position = UDim2.new(0, 5, 0.2, 0)
+    listLabel.BackgroundTransparency = 1
+    listLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    listLabel.TextSize = 11
+    listLabel.Font = Enum.Font.GothamBold
+    listLabel.Text = "Jogadores:"
+    listLabel.TextXAlignment = Enum.TextXAlignment.Left
+    listLabel. Parent = bgFrame
+    
+    -- ScrollingFrame para lista
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Name = "PlayerList"
+    scrollFrame.Size = UDim2.new(1, -10, 0.55, 0)
+    scrollFrame.Position = UDim2.new(0, 5, 0.28, 0)
+    scrollFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    scrollFrame.BorderSizePixel = 0
+    scrollFrame.ScrollBarThickness = 5
+    scrollFrame. CanvasSize = UDim2.new(0, 0, 0, 0)
+    scrollFrame.Parent = bgFrame
+    
+    local listCorner = Instance.new("UICorner")
+    listCorner.CornerRadius = UDim.new(0, 10)
+    listCorner.Parent = scrollFrame
+    
+    local listLayout = Instance.new("UIListLayout")
+    listLayout.Padding = UDim.new(0, 4)
+    listLayout.Parent = scrollFrame
+    
+    -- Função para atualizar lista
+    local function updatePlayerList()
+        for _, child in pairs(scrollFrame:GetChildren()) do
+            if child:IsA("TextButton") then
+                child: Destroy()
+            end
+        end
+        
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= localPlayer then
+                local btn = Instance.new("TextButton")
+                btn.Name = player.Name
+                btn.Size = UDim2.new(1, -8, 0, 28)
+                btn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+                btn.TextColor3 = Color3.new(1, 1, 1)
+                btn.TextSize = 12
+                btn.Font = Enum.Font. Gotham
+                btn.Text = "→ " .. player.Name
+                btn.BorderSizePixel = 0
+                btn.Parent = scrollFrame
+                
+                local btnCorner = Instance.new("UICorner")
+                btnCorner.CornerRadius = UDim.new(0, 8)
+                btnCorner.Parent = btn
+                
+                btn.MouseButton1Click:Connect(function()
+                    selectedTarget = player
+                    isControlling = true
+                    btn.BackgroundColor3 = Color3.fromRGB(0, 200, 100)
+                    
+                    -- Resetar cor dos outros
+                    for _, other in pairs(scrollFrame:GetChildren()) do
+                        if other ~= btn and other:IsA("TextButton") then
+                            other.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+                        end
+                    end
+                end)
+                
+                btn.MouseEnter:Connect(function()
+                    if btn.BackgroundColor3 ~= Color3.fromRGB(0, 200, 100) then
+                        btn.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+                    end
+                end)
+                
+                btn.MouseLeave:Connect(function()
+                    if btn.BackgroundColor3 ~= Color3.fromRGB(0, 200, 100) then
+                        btn.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+                    end
+                end)
+            end
+        end
+        
+        listLayout:ApplyLayout()
+        scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 8)
+    end
+    
+    updatePlayerList()
+    
+    -- Botão Parar
+    local stopBtn = Instance.new("TextButton")
+    stopBtn.Name = "StopBtn"
+    stopBtn.Size = UDim2.new(1, -10, 0.07, 0)
+    stopBtn.Position = UDim2.new(0, 5, 0.87, 0)
+    stopBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+    stopBtn.TextColor3 = Color3.new(1, 1, 1)
+    stopBtn.TextSize = 12
+    stopBtn.Font = Enum.Font.GothamBold
+    stopBtn.Text = "PARAR"
+    stopBtn.BorderSizePixel = 0
+    stopBtn.Parent = bgFrame
+    
+    local stopCorner = Instance.new("UICorner")
+    stopCorner.CornerRadius = UDim.new(0, 10)
+    stopCorner.Parent = stopBtn
+    
+    stopBtn.MouseButton1Click:Connect(function()
+        isControlling = false
+        selectedTarget = nil
+        joystickActive = false
+        updatePlayerList()
+    end)
+    
+    -- Atualizar lista periodicamente
+    task.spawn(function()
+        while true do
+            task.wait(2)
+            if screenGui and screenGui.Parent then
+                updatePlayerList()
+            end
+        end
+    end)
+    
+    return screenGui
+end
+
+-- Criar Joystick (Touch)
+local function createJoystick()
+    if joystickFrame then joystickFrame:Destroy() end
+    
+    local joystickGui = Instance.new("ScreenGui")
+    joystickGui.Name = "JoystickGui"
+    joystickGui. ResetOnSpawn = false
+    joystickGui.Parent = playerGui
+    
+    -- Container do joystick
+    joystickFrame = Instance.new("Frame")
+    joystickFrame.Name = "JoystickContainer"
+    joystickFrame. Size = UDim2.new(0, 120, 0, 120)
+    joystickFrame.Position = UDim2.new(0. 02, 0, 0.75, 0)
+    joystickFrame.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    joystickFrame.BorderSizePixel = 0
+    joystickFrame.BackgroundTransparency = 0.3
+    joystickFrame.Parent = joystickGui
+    
+    local containerCorner = Instance.new("UICorner")
+    containerCorner.CornerRadius = UDim.new(0, 60)
+    containerCorner.Parent = joystickFrame
+    
+    -- Botão do joystick (o círculo que se move)
+    local joystickButton = Instance.new("TextButton")
+    joystickButton.Name = "JoystickButton"
+    joystickButton.Size = UDim2.new(0, 60, 0, 60)
+    joystickButton.Position = UDim2.new(0.5, -30, 0.5, -30)
+    joystickButton.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+    joystickButton.TextTransparency = 1
+    joystickButton.BorderSizePixel = 0
+    joystickButton.Parent = joystickFrame
+    
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, 30)
+    buttonCorner.Parent = joystickButton
+    
+    -- Controle do joystick com touch
+    local lastTouchPos = nil
+    
+    joystickFrame.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if input.UserInputType == Enum.UserInputType.Touch then
+            joystickActive = true
+            lastTouchPos = input.Position
+        end
+    end)
+    
+    joystickFrame.InputChanged:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if input.UserInputType == Enum. UserInputType.Touch and joystickActive then
+            local delta = input.Position - lastTouchPos
+            
+            -- Calcular movimento normalizado
+            joystickX = math.clamp(delta.X / 60, -1, 1)
+            joystickY = math. clamp(-delta.Y / 60, -1, 1)
+            
+            -- Mover o botão visualmente
+            local newX = joystickX * 30
+            local newY = joystickY * 30
+            joystickButton.Position = UDim2.new(0.5, -30 + newX, 0.5, -30 + newY)
+        end
+    end)
+    
+    joystickFrame.InputEnded:Connect(function(input, gameProcessed)
+        if input.UserInputType == Enum. UserInputType.Touch then
+            joystickActive = false
+            joystickX = 0
+            joystickY = 0
+            joystickButton.Position = UDim2.new(0.5, -30, 0.5, -30)
+        end
+    end)
+    
+    return joystickGui
+end
+
+-- Controlar alvo com joystick
+local function controlTarget()
+    if not selectedTarget or not selectedTarget.Character then return end
+    
+    local targetChar = selectedTarget.Character
+    local targetHuman = targetChar:FindFirstChild("Humanoid")
+    local targetRoot = targetChar:FindFirstChild("HumanoidRootPart")
+    
+    if not targetHuman or not targetRoot then return end
+    
+    -- Câmera seguindo
+    local offset = targetRoot.CFrame.LookVector * 15 + Vector3.new(0, 5, 0)
+    camera.Focus = CFrame.new(targetRoot.Position + offset)
+    
+    -- Movimento baseado no joystick
+    if joystickX ~= 0 or joystickY ~= 0 then
+        local moveDirection = Vector3.new(joystickX, 0, joystickY).Unit * 50
+        local rotatedMove = targetRoot.CFrame:VectorToWorldSpace(moveDirection)
+        targetRoot. Velocity = Vector3.new(rotatedMove. X, targetRoot.Velocity.Y, rotatedMove.Z)
+    end
+end
+
+-- Verificar autorização
+local function isAuthorized()
+    for _, id in pairs(AUTHORIZED_USERS) do
+        if localPlayer.UserId == id then
+            return true
+        end
+    end
+    return false
+end
+
+-- Inicializar
+if isAuthorized() then
+    createUI()
+    createJoystick()
+    
+    RunService.RenderStepped:Connect(function()
+        if isControlling and selectedTarget then
+            controlTarget()
+        end
+    end)
+else
+    warn("❌ Usuário não autorizado!")
+end
